@@ -1,0 +1,35 @@
+name: Publish NewBeep 1.1.0.26
+on:
+  push:
+    paths: ['.github/workflows/publish.yml']
+permissions:
+  contents: write
+jobs:
+  publish:
+    if: github.repository == 'EdwinTriton/NewBeep' && github.actor == 'EdwinTriton'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Verify files and publish ARMv7 build
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          echo '52d098367c2b8a6830c88e7f2a034baf1e5b28ff1c282bf8bd1c7bd15765629a  NewBeep-source-26.zip' | sha256sum -c -
+          echo '34f3befebb19b8d9cabfa35aae035b06ed1ae0e3e0c901de82802c3db09ce51f  NewBeep-1.1.0.26-armv7.bar' | sha256sum -c -
+          mv NewBeep-1.1.0.26-armv7.bar "$RUNNER_TEMP/"
+          unzip -q NewBeep-source-26.zip
+          git rm NewBeep-source-26.zip .github/workflows/publish.yml
+          git add -Af .
+          test "$(git ls-files | wc -l)" -eq 4332
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git commit -q -m 'Import NewBeep for BB10 with aligned timestamps and inline emoji'
+          git push origin HEAD:"$GITHUB_REF_NAME"
+          gh release create v1.1.0.26 "$RUNNER_TEMP/NewBeep-1.1.0.26-armv7.bar" --target "$(git rev-parse HEAD)" --title 'NewBeep 1.1.0.26' --notes 'Download the unsigned ARMv7 BAR below for BlackBerry 10. See the README for Beeper and Element setup.
+
+          Inbox timestamps and unread counts now have room at the right edge. Messages and quotes use bundled emoji images to avoid incorrect characters on BB10. Includes the photo and encrypted preview fixes.
+
+          Host checks passed for the package, QML and 4,009 emoji. Layout on a physical Q10 still needs confirmation.
+
+          SHA-256 for the BAR: 34f3befebb19b8d9cabfa35aae035b06ed1ae0e3e0c901de82802c3db09ce51f'
