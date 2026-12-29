@@ -1,0 +1,205 @@
+<?xml version="1.0" encoding="utf-8" standalone="no"?>
+<!--
+
+   Copyright (c) 2011-2015 BlackBerry Limited.
+
+   Licensed under the Apache License, Version 2.0 (the "License");
+   you may not use this file except in compliance with the License.
+   You may obtain a copy of the License at
+
+   http://www.apache.org/licenses/LICENSE-2.0
+
+   Unless required by applicable law or agreed to in writing, software
+   distributed under the License is distributed on an "AS IS" BASIS,
+   WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+   See the License for the specific language governing permissions and
+   limitations under the License.
+
+-->
+<qnx xmlns="http://www.qnx.com/schemas/application/1.0">
+
+<!-- BlackBerry 10 application descriptor file.
+
+    Specifies parameters for identifying, installing, and launching native applications on BlackBerry 10.
+
+-->
+
+    <!-- A universally unique application identifier. Must be unique across all BlackBerry 10 applications.
+         Using a reverse DNS-style name as the id is recommended. (Eg. com.example.ExampleApplication.) Required. -->
+    <id>it.bbport.client</id>
+    <!-- entryPointId on the main UI asset + the headless one below, plus the
+         matching <entryPoint> declarations further down, are only needed now
+         that there are TWO binaries in this one .bar (see BBportHeadless/,
+         the persistent-login/headless-push plan): the invoke framework
+         needs a name for each to route bb.action.system.TIMER_FIRED to the
+         right one. Confirmed working end to end on a real device (real
+         incremental syncs and Hub notifications from a fully-closed app,
+         woken by the recurring timer ApplicationUI registers; see
+         applicationui.cpp), so both Device-Debug and Device-Release carry
+         it now; BBportHeadless.pro doesn't split its build output into a
+         separate directory per configuration the way BBport.pro's own
+         cascades10-based one does (confirmed by actually building both),
+         so both configurations reference the identical relative path. -->
+    <configuration name="Device-Debug">
+       <platformArchitecture>armle-v7</platformArchitecture>
+       <asset entryPointId="BBportUi" path="arm/o.le-v7-g/BBport" entry="true" type="Qnx/Elf">BBport</asset>
+       <asset entryPointId="BBportHeadless" path="BBportHeadless/arm/BBportHeadless" type="Qnx/Elf">BBportHeadless</asset>
+    </configuration>
+    <configuration name="Device-Release">
+       <entryPointType>Qnx/Cascades</entryPointType>
+       <platformArchitecture>armle-v7</platformArchitecture>
+       <asset entryPointId="BBportUi" path="arm/o.le-v7/BBport.so" entry="true" type="Qnx/Elf">BBport.so</asset>
+       <asset entryPointId="BBportHeadless" path="BBportHeadless/arm/BBportHeadless" type="Qnx/Elf">BBportHeadless</asset>
+    </configuration>
+    <configuration name="Device-Profile">
+       <platformArchitecture>armle-v7</platformArchitecture>
+       <asset path="arm-p/o.le-v7-g/BBport" entry="true" type="Qnx/Elf">BBport</asset>
+    </configuration>
+    <configuration name="Simulator-Debug">
+       <platformArchitecture>x86</platformArchitecture>
+       <asset path="x86/o-g/BBport" entry="true" type="Qnx/Elf">BBport</asset>
+    </configuration>
+
+    <entryPoint id="BBportUi">
+        <name>NewBeep</name>
+    </entryPoint>
+    <entryPoint id="BBportHeadless">
+        <name>NewBeep Background Sync</name>
+        <permission system="true">_sys_run_headless</permission>
+        <permission system="true">_sys_headless_nostop</permission>
+        <permission system="true">_sys_headless_xlarge</permission>
+        <entryPointType>Qnx/Elf</entryPointType>
+    </entryPoint>
+
+    <!-- The name that is displayed in the BlackBerry 10 application installer.
+         May have multiple values for each language. See samples or xsd schema file. Optional. -->
+    <name>NewBeep</name>
+
+    <!-- A string value of the format <0-999>.<0-999>.<0-999> that represents application version which can be used to check for application upgrade.
+         Values can also be 1-part or 2-part. It is not necessary to have a 3-part value.
+         An updated version of application must have a versionNumber value higher than the previous version. Required. -->
+    <versionNumber>1.1.0</versionNumber>
+
+    <!-- Fourth digit segment of the package version. First three segments are taken from the
+         <versionNumber> element.  Must be an integer from 0 to 2^16-1 -->
+    <buildId>26</buildId>
+
+    <!-- A string value (such as "v1", "2.5", or "Alpha 1") that represents the version of the application, as it should be shown to users. Optional. -->
+    <!-- <versionLabel></versionLabel> -->
+
+    <!-- Description, displayed in the BlackBerry 10 application installer.
+         May have multiple values for each language. See samples or xsd schema file. Optional. -->
+    <description>NewBeep for Matrix and Beeper. Stay in the loop.</description>
+
+    <!-- Copyright information. Optional. -->
+    <!-- <copyright></copyright> -->
+
+    <!--  Name of author which is used for signing. Must match the developer name of your development certificate. -->
+    <author>BBport</author>
+
+    <!--  Unique author ID assigned by signing authority. Required if using debug tokens. -->
+    <!-- <authorId>ABC1234YjsnUk235h</authorId> -->
+
+    <initialWindow>
+        <autoOrients>true</autoOrients>
+        <systemChrome>none</systemChrome>
+        <!-- Tried both true and false here, following a real BB10
+             mm-renderer sample's documented requirement that the app's own
+             window be transparent for the (always below in Z order) video
+             window to show through; neither changed anything on-device,
+             so whatever Cascades' ForeignWindowControl actually needs here
+             is not simply this flag. Left unset (platform default). -->
+    </initialWindow>
+
+    <!--  The icon for the application, which should be 114x114. -->
+    <icon>
+        <image>icon.png</image>
+    </icon>
+
+    <asset path="design/hub-account.png" public="true">hub-account.png</asset>
+    <asset path="design/hub-unread.png" public="true">hub-unread.png</asset>
+    <asset path="icon.png">icon.png</asset>
+    <asset path="assets">assets</asset>
+
+    <!-- Locale support -->
+    <asset path="translations" dest="qm">
+        <include name="*.qm"/>
+    </asset>
+
+    <!-- Lets NotificationManager's InvokeRequest (attached to every
+         incoming-message Notification, see notificationmanager.cpp)
+         actually resolve to a target: without a matching invoke-target
+         declaration here, InvokeRequest::setTarget()'s id has nothing
+         registered to route to, and tapping the notification does nothing
+         instead of foregrounding the app on that room. id must match
+         kAppInvokeTarget in notificationmanager.cpp exactly. -->
+    <invoke-target id="it.bbport.client.notification" system="false">
+        <type>APPLICATION</type>
+        <!-- Explicit now that there are two entry points declared (see
+             BBportHeadless above); this one must resolve to the UI binary,
+             never the headless one. -->
+        <entry-point-id>BBportUi</entry-point-id>
+        <filter>
+            <action>bb.action.OPEN</action>
+            <action>bb.action.VIEW</action>
+            <mime-type>application/vnd.newbeep.chat</mime-type>
+            <property var="uris" value="pim:"/>
+        </filter>
+        <filter>
+            <action>bb.action.OPEN</action>
+            <mime-type>application/x-bbport-room</mime-type>
+        </filter>
+        <filter>
+            <action>bb.action.OPEN</action>
+            <mime-type>application/vnd.newlines.eta</mime-type>
+            <mime-type>application/vnd.newlines.trip</mime-type>
+        </filter>
+    </invoke-target>
+
+    <!-- Matrix long polling when the service can stay resident. Timer is a recovery trigger. -->
+    <invoke-target id="it.bbport.client.headless" system="false">
+        <invoke-target-type>application.headless</invoke-target-type>
+        <invoke-target-name>NewBeep Background Sync</invoke-target-name>
+        <entry-point-id>BBportHeadless</entry-point-id>
+        <filter>
+            <action>it.bbport.client.START</action>
+            <mime-type>*</mime-type>
+            <property var="uris" value="data://local"/>
+        </filter>
+        <filter>
+            <action>bb.action.system.TIMER_FIRED</action>
+            <mime-type>application/vnd.blackberry.system.event.TIMER_FIRED</mime-type>
+        </filter>
+    </invoke-target>
+
+    <!-- Request permission to execute native code.  Required for native applications. -->
+    <permission system="true">run_native</permission>
+    <!-- Lets BBportHeadless (the invoke-target above) launch at all for a
+         short-running, trigger-based invocation; unlike _sys_headless_nostop
+         (see the invoke-target's own comment above), this one doesn't
+         require BlackBerry's now-defunct manual approval program. -->
+    <permission system="true">_sys_access_pim_unified</permission>
+    <permission>run_when_backgrounded</permission>
+    <!-- Needed to talk to the Matrix homeserver over HTTPS. -->
+    <permission>access_internet</permission>
+    <!-- Needed to attach photos from the camera and the shared camera roll. -->
+    <permission>use_camera</permission>
+    <permission>access_shared</permission>
+    <!-- Needed to record voice messages via bb.multimedia.AudioRecorder. -->
+    <permission>record_audio</permission>
+    <!-- Both official BlackBerry mm-renderer video samples (NDK-Samples
+         VideoPlayback and VideoWindow) declare this; video playback here has
+         reached MediaState::Started with dimensions detected but stayed
+         black on a real device across every codec/resolution/window
+         configuration tried, so testing whether this was simply a missing
+         permission that never surfaced an explicit error. -->
+    <permission>play_audio</permission>
+    <!-- Needed for bb::platform::Notification (NotificationManager) to post
+         Hub entries/LED/sound for incoming messages in rooms not currently
+         open. -->
+    <permission>access_led_control</permission>
+    <permission>post_notification</permission>
+    <env var="CASCADES_THEME" value="dark"/>
+    <env var="LD_LIBRARY_PATH" value="app/native/lib:/usr/lib/qt4/lib"/>
+
+</qnx>
