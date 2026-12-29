@@ -20,9 +20,7 @@ There are five cassettes in Settings. Attention, Supernatural, Hype Boy, Bubble 
 
 ## Before relying on it
 
-NewBeep can send text, pictures and voice notes. What arrives on the other end depends on the bridge. A message reaching Matrix is only the first step. If in doubt, check the conversation in the original app. Background alerts can arrive late on BB10.
-
-Keep another trusted client signed in. A verified device can still be missing the keys for an older conversation. BB10 is a discontinued platform, and this build hasn't had an independent security audit.
+NewBeep can send text, pictures and voice notes. What arrives on the other end depends on the bridge. A message reaching Matrix is only the first step. If in doubt, check the conversation in the original app. Background alerts can arrive late on BB10. BB10 is a discontinued platform, and this build hasn't had an independent security audit.
 
 ## Credits
 
