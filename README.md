@@ -10,6 +10,8 @@ NewBeep is a native BlackBerry 10 chat client built on [BBport](https://github.c
 
 ## A few things worth trying
 
+- Tap the microphone to record a voice note. The pink square on the left discards it. Tap the cassette on the right to send it. The star crosses the bar once a minute while the timer keeps counting.
+- **Seen** means another account sent a read receipt for that message. **Bridged** alone doesn't mean someone read it.
 - Press **B** to jump to the newest message or **T** to go back to the top of the loaded history. Move the cursor out of the text box first.
 - Swipe left on a message to reply. Tap the quoted part of a reply to jump back to the original when it's available.
 - Double-tap to react. The default is a rabbit. Change it in Settings or hold a message to pick a different emoji. Hold for **Read full text** too.
