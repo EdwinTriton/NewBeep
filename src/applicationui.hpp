@@ -75,6 +75,7 @@ public:
     QVariantMap palette() const { return m_palette; }
     int logoColor() const { return m_logoColor; }
     QString eta() const;
+    Q_INVOKABLE void openInstagramProfile(const QString &handle);
     Q_INVOKABLE QString takeEta();
     Q_SIGNAL void etaChanged();
     Q_INVOKABLE void nextLogoColor();

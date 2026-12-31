@@ -1,6 +1,7 @@
 #include "matrix/tapes.hpp"
 #include <sys/keycodes.h>
 #include <QUrl>
+#include <QRegExp>
 /*
  * Copyright (c) 2011-2015 BlackBerry Limited.
  *
@@ -263,6 +264,18 @@ void ApplicationUI::beginLaunch(){
     worker->start();
     QTimer::singleShot(0,this,SLOT(prepareLaunch()));
 }
+void ApplicationUI::openInstagramProfile(const QString &handle)
+{
+    if (!m_invokeManager || !QRegExp("[A-Za-z0-9_][A-Za-z0-9_.]{0,29}").exactMatch(handle)
+            || handle.endsWith('.') || handle.contains("..")) return;
+    bb::system::InvokeRequest req;
+    req.setAction("bb.action.OPEN");
+    req.setTarget("sys.browser");
+    req.setUri(QUrl("https://www.instagram.com/" + handle + "/"));
+    bb::system::InvokeTargetReply *reply = m_invokeManager->invoke(req);
+    if (reply) connect(reply, SIGNAL(finished()), reply, SLOT(deleteLater()));
+}
+
 void ApplicationUI::prepareLaunch()
 {
     if(!lease.take(true)){
