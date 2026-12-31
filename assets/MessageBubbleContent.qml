@@ -325,6 +325,7 @@ Container {
     Label {
         property string statusCode: ListItemData.bridgeStatus || ""
         visible: ListItemData.isOutgoing && !ListItemData.isRedacted
+        property bool hasReceipt: !!ListItemData.seen && statusCode.indexOf("FAIL") !== 0
         property string reasonCode: ListItemData.bridgeReason || ""
         text: statusCode.indexOf("FAIL") === 0 && reasonCode === "com.beeper.undecryptable_event" ? "Bridge could not decrypt" :
               statusCode.indexOf("FAIL") === 0 && reasonCode === "com.beeper.unsupported_event" ? "Unsupported by bridge" :
@@ -333,11 +334,12 @@ Container {
               statusCode.indexOf("FAIL") === 0 && reasonCode === "m.bridge_unavailable" ? "Bridge unavailable" :
               statusCode === "FAIL_PERMANENT" ? "Bridge failed to send" :
               statusCode === "FAIL_RETRIABLE" ? "Bridge failed - check Beeper" :
+              hasReceipt ? "Seen" :
               statusCode === "SUCCESS" ? "Bridged" :
               statusCode === "PENDING" ? "Bridge pending" : "Delivery unconfirmed"
         multiline: true
         textStyle.base: SystemDefaults.TextStyles.SmallText
-        textStyle.color: Color.create(statusCode.indexOf("FAIL") === 0 ? "#FFE3AC" : (statusCode === "SUCCESS" && beepStyle.logoColor !== 1 ? beepStyle.palette.accent : beepStyle.palette.secondary))
+        textStyle.color: Color.create(statusCode.indexOf("FAIL") === 0 ? "#FFE3AC" : ((hasReceipt || statusCode === "SUCCESS") && beepStyle.logoColor !== 1 ? beepStyle.palette.accent : beepStyle.palette.secondary))
     }
     Container {
         layout: StackLayout { orientation: LayoutOrientation.LeftToRight }
@@ -349,13 +351,6 @@ Container {
             text: ListItemData.timeText
             textStyle.base: SystemDefaults.TextStyles.SmallText
             textStyle.color: Color.create(beepStyle.palette.muted)
-        }
-        EmojiIcon {
-            emoji: "✔"
-            visible: ListItemData.isOutgoing && ListItemData.bridgeStatus === "SUCCESS" && ListItemData.readBy && ListItemData.readBy.length > 0
-            iconSize: ui.du(1.8)
-            leftMargin: ui.du(0.3)
-            verticalAlignment: VerticalAlignment.Center
         }
     }
 }

@@ -101,6 +101,7 @@ NavigationPane {
 
     onPopTransitionEnded: {
         if (navigationPane.count() === 1) messageListModel.roomId = "";
+        if (page && page.cancelVoice) page.cancelVoice();
         if (page && page.stopVideo) page.stopVideo();
         if (page) page.destroy();
         if (navigationPane.top && navigationPane.top.restoreInput) navigationPane.top.restoreInput()
@@ -1185,11 +1186,25 @@ NavigationPane {
                 property bool isRecording: false
                 property string recordingPath: ""
                 property double recordingStarted: 0
+                property int voiceMs: 0
                 property string audioError: ""
-                function finishVoice() {
-                    var ms = Number(audioRecorder.duration) || (Date.now() - recordingStarted);
-                    var result = audioRecorder.reset();
+                function cancelVoice() {
+                    if (!isRecording) return;
                     isRecording = false;
+                    var result = audioRecorder.reset();
+                    var removed = mediaManager.discardRecording(recordingPath);
+                    recordingPath = "";
+                    voiceMs = 0;
+                    recordingStarted = 0;
+                    if (!removed) audioError = "Not sent. Could not remove the local recording.";
+                    else if (result !== 0) audioError = "Not sent. Recorder could not reset.";
+                }
+                function finishVoice() {
+                    if (!isRecording) return;
+                    var ms = Math.max(voiceMs, Number(audioRecorder.duration) || 0) || (Date.now() - recordingStarted);
+                    isRecording = false;
+                    var result = audioRecorder.reset();
+                    voiceMs = 0;
                     if (result !== 0) audioError = "Recording could not be saved.";
                     else if (ms < 300) audioError = "Recording too short. Try again.";
                     else messageListModel.sendAudio(recordingPath, Math.round(ms));
@@ -1271,11 +1286,34 @@ NavigationPane {
                                 verticalAlignment: VerticalAlignment.Center
                                 onClicked: navigationPane.pop()
                             }
-                            ProfileName {
-                                value: navigationPane.shield ? "Super Shy" : contactName
+                            // Keep the title cell and timeline geometry constant across typing events.
+                            Container {
                                 layoutProperties: StackLayoutProperties { spaceQuota: 1 }
-                                verticalAlignment: VerticalAlignment.Center
-                                budget: ui.du(59)
+                                layout: DockLayout {}
+                                verticalAlignment: VerticalAlignment.Fill
+                                implicitLayoutAnimationsEnabled: false
+                                clipContentToBounds: true
+                                ProfileName {
+                                    value: navigationPane.shield ? "Super Shy" : contactName
+                                    verticalAlignment: VerticalAlignment.Center
+                                    budget: ui.du(59)
+                                }
+                                Container {
+                                    id: typingBadge
+                                    horizontalAlignment: HorizontalAlignment.Right
+                                    verticalAlignment: VerticalAlignment.Center
+                                    opacity: !navigationPane.shield && messageListModel.typingText.length > 0 ? 1 : 0
+                                    implicitLayoutAnimationsEnabled: false
+                                    touchPropagationMode: TouchPropagationMode.None
+                                    background: Color.create(beepStyle.palette.panel)
+                                    leftPadding: ui.du(0.8)
+                                    rightPadding: ui.du(0.5)
+                                    Label {
+                                        text: "Typing..."
+                                        textStyle.base: SystemDefaults.TextStyles.SmallText
+                                        textStyle.color: Color.create(beepStyle.palette.accent)
+                                    }
+                                }
                             }
                             ImageButton {
                                 defaultImageSource: (beepStyle.logoColor === 4 ? "asset:///sky-menu.png" : beepStyle.logoColor === 3 ? "asset:///nova-menu.png" : (beepStyle.logoColor === 1 ? "asset:///gum-menu.png" : (beepStyle.logoColor === 2 ? "asset:///shy-menu.png" : "asset:///menu.png")))
@@ -1334,13 +1372,6 @@ NavigationPane {
                             visible: messageListModel.loadingHistory || syncEngine.reconnecting
                             horizontalAlignment: HorizontalAlignment.Center
                             topMargin: ui.du(0.5)
-                            textStyle.base: SystemDefaults.TextStyles.SmallText
-                            textStyle.color: Color.create(beepStyle.palette.muted)
-                        }
-                        Label {
-                            text: messageListModel.typingText
-                            visible: messageListModel.typingText.length > 0
-                            leftPadding: ui.du(1.5); topPadding: ui.du(0.5)
                             textStyle.base: SystemDefaults.TextStyles.SmallText
                             textStyle.color: Color.create(beepStyle.palette.muted)
                         }
@@ -1592,6 +1623,7 @@ NavigationPane {
                                                 }
                                                 ActionItem {
                                                     title: "Delete"
+                                                    enabled: !!ListItemData.eventId && !ListItemData.isRedacted
                                                     onTriggered: ListItemData.actions.remove()
                                                 }
                                             }
@@ -1793,7 +1825,19 @@ NavigationPane {
                             topPadding: ui.du(1); bottomPadding: ui.du(1)
                             background: Color.create(beepStyle.palette.panel)
 
+                            VoiceTape {
+                                visible: isRecording
+                                elapsedMs: conversationRoot.voiceMs
+                                canSend: conversationRoot.isRecording && conversationRoot.chatId.length > 0 &&
+                                         conversationRoot.chatId === messageListModel.roomId && !messageListModel.sending
+                                onCancelRequested: conversationRoot.cancelVoice()
+                                onSendRequested: {
+                                    if (canSend) conversationRoot.finishVoice()
+                                }
+                                layoutProperties: StackLayoutProperties { spaceQuota: 1 }
+                            }
                             ImageButton {
+                                visible: !isRecording
                                 defaultImageSource: (beepStyle.logoColor === 4 ? "asset:///sky-plus.png" : beepStyle.logoColor === 3 ? "asset:///nova-plus.png" : (beepStyle.logoColor === 1 ? "asset:///gum-plus.png" : (beepStyle.logoColor === 2 ? "asset:///shy-plus.png" : "asset:///plus.png")))
                                 preferredWidth: ui.du(7)
                                 preferredHeight: ui.du(7)
@@ -1804,6 +1848,7 @@ NavigationPane {
                                 onClicked: attachMenuVisible = true
                             }
                             ImageButton {
+                                visible: !isRecording
                                 defaultImageSource: "asset:///emoji/1f430.png"
                                 accessibility.name: "Insert emoji"
                                 preferredWidth: ui.du(6); preferredHeight: ui.du(6)
@@ -1813,6 +1858,7 @@ NavigationPane {
                             }
                             TextArea {
                                 id: composer
+                                visible: !isRecording
                                 textStyle.base: emojiStyle.style
                                 textFormat: TextFormat.Plain
                                 preferredHeight: ui.du(text.indexOf("\n") >= 0 ? 11 : 7)
@@ -1840,7 +1886,7 @@ NavigationPane {
                                             messageListModel.sendText(composer.text);
                                     }
                                 }
-                                hintText: isRecording ? "Recording..." : (messageListModel.sending ? "Sending..." : "Message")
+                                hintText: messageListModel.sending ? "Sending..." : "Message"
                                 enabled: !messageListModel.sending && !isRecording
                                 layoutProperties: StackLayoutProperties { spaceQuota: 1 }
                                 onTextChanging: {
@@ -1851,6 +1897,7 @@ NavigationPane {
                                 }
                             }
                             Container {
+                                visible: !isRecording
                                 layout: DockLayout {}
                                 verticalAlignment: VerticalAlignment.Center
                                 ImageButton {
@@ -1859,19 +1906,23 @@ NavigationPane {
                                     minHeight: ui.du(7)
                                     maxHeight: ui.du(7)
                                     verticalAlignment: VerticalAlignment.Center
-                                    defaultImageSource: isRecording ? "asset:///stop.png" : (composer.text.length > 0 ? (beepStyle.logoColor === 4 ? "asset:///sky-send.png" : beepStyle.logoColor === 3 ? "asset:///nova-send.png" : (beepStyle.logoColor === 1 ? "asset:///gum-send.png" : (beepStyle.logoColor === 2 ? "asset:///shy-send.png" : "asset:///send.png"))) : (beepStyle.logoColor === 4 ? "asset:///sky-mic.png" : beepStyle.logoColor === 3 ? "asset:///nova-mic.png" : (beepStyle.logoColor === 1 ? "asset:///gum-mic.png" : (beepStyle.logoColor === 2 ? "asset:///shy-mic.png" : "asset:///mic.png"))))
-                                    enabled: !messageListModel.sending && (isRecording || composer.text.length > 0 || !messageListModel.attachmentBusy)
+                                    defaultImageSource: (composer.text.length > 0 ? (beepStyle.logoColor === 4 ? "asset:///sky-send.png" : beepStyle.logoColor === 3 ? "asset:///nova-send.png" : (beepStyle.logoColor === 1 ? "asset:///gum-send.png" : (beepStyle.logoColor === 2 ? "asset:///shy-send.png" : "asset:///send.png"))) : (beepStyle.logoColor === 4 ? "asset:///sky-mic.png" : beepStyle.logoColor === 3 ? "asset:///nova-mic.png" : (beepStyle.logoColor === 1 ? "asset:///gum-mic.png" : (beepStyle.logoColor === 2 ? "asset:///shy-mic.png" : "asset:///mic.png"))))
+                                    accessibility.name: (composer.text.length ? "Send message" : "Record voice message")
+                                    enabled: !isRecording && !messageListModel.sending && (composer.text.length > 0 || !messageListModel.attachmentBusy)
                                     onClicked: {
-                                        if (!chatId || chatId !== messageListModel.roomId) return;
+                                        if (isRecording || !chatId || chatId !== messageListModel.roomId) return;
                                         audioError = "";
-                                        if (isRecording) finishVoice();
-                                        else if (composer.text.length > 0) messageListModel.sendText(composer.text);
+                                        if (composer.text.length > 0) messageListModel.sendText(composer.text);
                                         else {
                                             recordingPath = mediaManager.newRecordingPath();
                                             audioRecorder.outputUrl = "file://" + recordingPath;
+                                            voiceMs = 0;
                                             recordingStarted = Date.now();
                                             isRecording = (audioRecorder.record() === 0);
-                                            if (!isRecording) audioError = "Cannot record. Check microphone access.";
+                                            if (!isRecording) {
+                                                mediaManager.discardRecording(recordingPath);
+                                                audioError = "Cannot record. Check microphone access.";
+                                            }
                                         }
                                     }
                                 }
@@ -2087,6 +2138,16 @@ NavigationPane {
                     AudioRecorder {
                         id: audioRecorder
                         statusInterval: 100
+                        onDurationChanged: {
+                            if (conversationRoot.isRecording)
+                                conversationRoot.voiceMs = Math.max(conversationRoot.voiceMs, Number(audioRecorder.duration) || 0)
+                        }
+                        onError: {
+                            if (conversationRoot.isRecording) {
+                                conversationRoot.cancelVoice()
+                                if (!conversationRoot.audioError) conversationRoot.audioError = "Recording interrupted. Nothing sent."
+                            }
+                        }
                     },
                     MediaPlayer {
                         id: chatAudioPlayer
@@ -2333,17 +2394,37 @@ NavigationPane {
                         TextField {
                             id: searchField
                             visible: !navigationPane.shield
-                            hintText: "Search chats"
+                            hintText: "Search chats or @username"
+                            property string igHandle: profileHandle(text)
+                            function profileHandle(raw) {
+                                var input=(raw || "").trim()
+                                var match=/^@([a-z0-9_][a-z0-9_.]{0,29})$/i.exec(input)
+                                if (!match) match=/^(?:https?:\/\/)?(?:www\.|m\.)?instagram\.com\/([a-z0-9_][a-z0-9_.]{0,29})\/?(?:[?#].*)?$/i.exec(input)
+                                if (!match || /\.\.|\.$/.test(match[1]) || /^(p|reel|reels|explore|accounts|stories|direct|tv|about)$/i.test(match[1])) return ""
+                                return match[1].toLowerCase()
+                            }
                             input {
                                 submitKey: SubmitKey.Search
                                 onSubmitted: {
-                                    var first = roomListModel.roomAt(0);
-                                    if (first.roomId && !first.isInvite)
-                                        navigationPane.openConversation(first.roomId, first.name);
+                                    if (navigationPane.shield || !searchField.text.trim()) return
+                                    var first = roomListModel.submittedResult(searchField.igHandle || searchField.text)
+                                    // A handle match might only be a mention. Always let the user pick.
+                                    if (!searchField.igHandle && first.roomId && !first.isInvite)
+                                        navigationPane.openConversation(first.roomId, first.name)
                                 }
                             }
                             layoutProperties: StackLayoutProperties { spaceQuota: 1 }
-                            onTextChanging: roomListModel.searchQuery = text
+                            onTextChanging: roomListModel.searchQuery = profileHandle(text) || text
+                        }
+                    }
+                    Button {
+                        visible: !navigationPane.shield && searchField.igHandle.length > 0
+                        horizontalAlignment: HorizontalAlignment.Fill
+                        text: "Instagram  /  @" + searchField.igHandle
+                        accessibility.name: "Open Instagram profile in browser"
+                        onClicked: {
+                            if (!navigationPane.shield && searchField.igHandle)
+                                beepStyle.openInstagramProfile(searchField.igHandle)
                         }
                     }
                     Button {
