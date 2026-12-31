@@ -21,7 +21,7 @@ class TimelineStore : public QObject
 public:
     explicit TimelineStore(QObject *parent = 0);
     virtual ~TimelineStore();
-    void reset() { m_status.clear(); m_events.clear(); m_prevBatch.clear(); m_reactions.clear(); m_typingUsers.clear(); }
+    void reset() { m_earlyReads.clear(); m_status.clear(); m_events.clear(); m_prevBatch.clear(); m_reactions.clear(); m_typingUsers.clear(); }
 
     QVariantList eventsForRoom(const QString &roomId) const;
     QStringList typingUsersForRoom(const QString &roomId) const;
@@ -77,6 +77,7 @@ private:
     static const int kMaxEventsPerRoom = 300;
 
     QHash<QString, QHash<QString, QVariantMap> > m_status;
+    QHash<QString, QSet<QString> > m_earlyReads;
     QVariantMap withStatus(const QString &room, QVariantMap ev) const;
     QHash<QString, QList<QVariantMap> > m_events;
     QHash<QString, QStringList> m_typingUsers;

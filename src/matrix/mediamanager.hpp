@@ -82,6 +82,7 @@ public:
     // recordings never collide) under the same cache directory downloads
     // use, for bb.multimedia.AudioRecorder's outputUrl.
     Q_INVOKABLE QString newRecordingPath();
+    Q_INVOKABLE bool discardRecording(const QString &path);
 
     // Returns a "file://" path if already cached; otherwise starts an async
     // fetch (instagramVideoReady() fires later) and returns an empty string.
@@ -258,6 +259,7 @@ private:
     QHash<QString, QString> m_uploadPathRemap; // transcoded temp path -> original path, consumed in onUploadFinished
     bb::system::InvokeManager *m_invokeManager;
     int m_recordingCounter;
+    QString m_activeRecording;
 };
 
 #endif /* MEDIAMANAGER_HPP_ */

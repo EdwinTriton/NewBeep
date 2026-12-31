@@ -104,6 +104,22 @@ void RoomListModel::setSearchQuery(const QString &query)
     m_searchDebounce->start(125);
 }
 
+QVariantMap RoomListModel::submittedResult(const QString &query)
+{
+    // Enter can arrive before the 125 ms search timer fires.
+    if (query != m_searchQuery || m_searchDebounce->isActive() || m_rebuildDebounce->isActive()) {
+        setSearchQuery(query);
+        m_searchDebounce->stop();
+        m_rebuildDebounce->stop();
+        rebuildVisible();
+    }
+    for (int i = 0; i < m_model->size(); ++i) {
+        QVariantMap item = roomAt(i);
+        if (!item.value("isInvite").toBool()) return item;
+    }
+    return QVariantMap();
+}
+
 int RoomListModel::indexOfRoom(const QString &roomId) const
 {
     return m_indexByRoomId.value(roomId, -1);
@@ -253,10 +269,11 @@ void RoomListModel::upsertRoom(const QString &roomId, const QVariantMap &summary
 
 void RoomListModel::setTyping(const QString &roomId, const QStringList &userIds)
 {
-    bool typing = !userIds.isEmpty();
+    const bool typing = !userIds.isEmpty();
 
     int allIdx = m_allIndexByRoomId.value(roomId, -1);
     if (allIdx >= 0) {
+        if (m_allRooms.at(allIdx).value("isTyping").toBool() == typing) return;
         QVariantMap item = m_allRooms.at(allIdx);
         item["isTyping"] = typing;
         m_allRooms[allIdx] = item;
@@ -267,6 +284,7 @@ void RoomListModel::setTyping(const QString &roomId, const QStringList &userIds)
     int idx = m_indexByRoomId.value(roomId, -1);
     if (idx < 0) return;
     QVariantMap item = m_model->value(idx).toMap();
+    if (item.value("isTyping").toBool() == typing) return;
     item["isTyping"] = typing;
     m_model->replace(idx, item);
 }

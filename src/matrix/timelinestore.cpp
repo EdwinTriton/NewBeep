@@ -50,6 +50,7 @@ QVariantMap TimelineStore::withStatus(const QString &room, QVariantMap ev) const
         if(!counts.isEmpty())ev["reactions"]=countsFor(counts);
     }
     if (ev.value("isOutgoing").toBool() && !ev.value("isRedacted").toBool()) {
+        if (m_earlyReads.value(room).contains(id)) ev["seen"] = true;
         const QVariantMap report = m_status.value(room).value(ev.value("eventId").toString());
         if (!report.isEmpty()) {
             ev["bridgeStatus"] = report.value("status");
@@ -109,7 +110,10 @@ void TimelineStore::onTimelineEventUpdated(const QString &roomId, const QVariant
     for (int i = 0; i < events.size(); ++i) {
         if (events.at(i).value("eventId").toString() == eventId) {
             if (events.at(i).value("isRedacted").toBool()) return;
-            events[i] = withStatus(roomId, event);
+            QVariantMap updated = withStatus(roomId, event);
+            if (events.at(i).value("seen").toBool() && updated.value("isOutgoing").toBool()
+                    && !updated.value("isRedacted").toBool()) updated["seen"] = true;
+            events[i] = updated;
             emit eventUpdated(roomId, events.at(i));
             return;
         }
@@ -126,6 +130,7 @@ void TimelineStore::onEventRedacted(const QString &roomId, const QString &eventI
         redacted["msgtype"] = "m.text";
         redacted["body"] = QString::fromUtf8("Message deleted");
         redacted["isRedacted"] = true;
+            redacted.remove("seen");
         // Redaction strips the original content server-side per spec --
         // clear anything that would otherwise still try to render/download
         // stale media, a reply preview, or an Instagram Reel link for a
@@ -202,7 +207,9 @@ void TimelineStore::prependHistory(const QString &roomId, const QVariantList &ev
 
 void TimelineStore::onTypingUpdated(const QString &roomId, const QStringList &userIds)
 {
-    m_typingUsers[roomId] = userIds;
+    if (m_typingUsers.value(roomId) == userIds) return;
+    if (userIds.isEmpty()) m_typingUsers.remove(roomId);
+    else m_typingUsers[roomId] = userIds;
     emit typingChanged(roomId, userIds);
 }
 
@@ -231,14 +238,23 @@ void TimelineStore::onReactionAdded(const QString &roomId, const QString &target
 
 void TimelineStore::onReceiptUpdated(const QString &roomId, const QString &eventId, const QStringList &userIds)
 {
+    if (roomId.isEmpty() || eventId.isEmpty() || userIds.isEmpty()) return;
     QList<QVariantMap> &events = m_events[roomId];
-    for (int i = 0; i < events.size(); ++i) {
+    for (int i = events.size() - 1; i >= 0; --i) {
         if (events.at(i).value("eventId").toString() == eventId) {
             QVariantMap ev = events.at(i);
-            ev["readBy"] = userIds;
+            if (!ev.value("isOutgoing").toBool() || ev.value("isRedacted").toBool()
+                    || ev.value("seen").toBool()) return;
+            ev["seen"] = true;
             events[i] = ev;
-            break;
+            emit receiptChanged(roomId, eventId, userIds);
+            return;
         }
     }
+    // An initial sync can deliver a receipt before the history page.
+    QSet<QString> &early = m_earlyReads[roomId];
+    if (early.contains(eventId)) return;
+    if (early.size() >= 64) early.erase(early.begin());
+    early.insert(eventId);
     emit receiptChanged(roomId, eventId, userIds);
 }

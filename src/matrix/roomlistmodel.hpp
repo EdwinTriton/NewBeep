@@ -64,6 +64,7 @@ public:
     QString pendingOpenRoomId() const;
 
     Q_INVOKABLE int indexOfRoom(const QString &roomId) const;
+    Q_INVOKABLE QVariantMap submittedResult(const QString &query);
     Q_INVOKABLE QVariantMap roomAt(int index) const;
     Q_INVOKABLE void acceptInvite(const QString &roomId);
     Q_INVOKABLE void declineInvite(const QString &roomId);

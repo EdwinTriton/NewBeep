@@ -1,4 +1,5 @@
 #include "roompolicy.hpp"
+#include "redactionpath.hpp"
 #include "messagelistmodel.hpp"
 #include "matrixapi.hpp"
 #include "timelinestore.hpp"
@@ -66,7 +67,7 @@ void MessageRowActions::copy()
 
 void MessageRowActions::remove()
 {
-    if (m_owner) m_owner->redactMessage(m_eventId);
+    if (m_owner && !redacted) m_owner->redactMessage(m_eventId);
 }
 
 void MessageRowActions::seek(int ms)
@@ -610,7 +611,6 @@ void MessageListModel::onEventUpdated(const QString &roomId, const QVariantMap &
         QVariantMap existing = m_model->value(i).toMap();
         if (existing.value("eventId").toString() == eventId) {
             QVariantMap merged = toDisplayItem(event);
-            if (existing.contains("readBy")) merged["readBy"] = existing.value("readBy");
             m_model->replace(i, merged);
             break;
         }
@@ -620,6 +620,7 @@ void MessageListModel::onEventUpdated(const QString &roomId, const QVariantMap &
 void MessageListModel::onTypingChanged(const QString &roomId, const QStringList &userIds)
 {
     if (roomId != m_roomId) return;
+    if (m_typingText.isEmpty() == userIds.isEmpty()) return;
     m_typingText = userIds.isEmpty() ? QString() : QString("Typing...");
     emit typingTextChanged();
 }
@@ -630,7 +631,9 @@ void MessageListModel::onReceiptChanged(const QString &roomId, const QString &ev
     for (int i = 0; i < m_model->size(); ++i) {
         QVariantMap item = m_model->value(i).toMap();
         if (item.value("eventId").toString() == eventId) {
-            item["readBy"] = userIds;
+            if (userIds.isEmpty() || item.value("seen").toBool() || item.value("isRedacted").toBool()
+                    || !item.value("isOutgoing").toBool()) return;
+            item["seen"] = true;
             m_model->replace(i, item);
             break;
         }
@@ -936,15 +939,12 @@ void MessageListModel::sendReaction(const QString &targetEventId, const QString 
 
 void MessageListModel::redactMessage(const QString &eventId)
 {
-    if (m_roomId.isEmpty() || eventId.isEmpty()) return;
+    if (m_roomId.isEmpty() || eventId.isEmpty() || !m_rowActions.contains(eventId)) return;
 
     // m.room.redaction is never encrypted, even in an E2EE room -- the
     // homeserver has to be able to act on it regardless of room encryption.
     QString txnId = m_api->nextTxnId();
-    QString path = QString("/rooms/%1/redact/%2/%3")
-            .arg(QString(QUrl::toPercentEncoding(m_roomId)))
-            .arg(QString(QUrl::toPercentEncoding(eventId)))
-            .arg(QString(QUrl::toPercentEncoding(txnId)));
+    const QString path = redactionPath(m_roomId, eventId, txnId);
     QNetworkReply *reply = m_api->apiPut(path, QVariantMap());
     connect(reply, SIGNAL(finished()), this, SLOT(onGenericActionReplyFinished()));
 }

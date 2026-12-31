@@ -894,7 +894,15 @@ QString MediaManager::newRecordingPath()
     // FilePicker's selectedFiles already hands sendImage() for photos) --
     // callers setting bb.multimedia.AudioRecorder::outputUrl (a QUrl) need
     // to prefix "file://" themselves.
-    return QString("%1/recording_%2_%3.m4a").arg(m_cacheDir).arg(QDateTime::currentMSecsSinceEpoch()).arg(++m_recordingCounter);
+    m_activeRecording = QString("%1/recording_%2_%3.m4a").arg(m_cacheDir).arg(QDateTime::currentMSecsSinceEpoch()).arg(++m_recordingCounter);
+    return m_activeRecording;
+}
+
+bool MediaManager::discardRecording(const QString &path)
+{
+    if (path.isEmpty() || path != m_activeRecording) return false;
+    m_activeRecording.clear();
+    return !QFile::exists(path) || QFile::remove(path);
 }
 
 void MediaManager::debugLog(const QString &line)
