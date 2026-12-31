@@ -1,9 +1,19 @@
 #include "timelinestore.hpp"
 #include <cassert>
+#include "redactionpath.hpp"
 #include <cstdio>
 
 int main()
 {
+    const QString room="!room:example.org", id="$msg:example.org", txn="bbport-1-3";
+    const QString expected="/rooms/%21room%3Aexample.org/redact/%24msg%3Aexample.org/bbport-1-3";
+    const QString broken=QString("/rooms/%1/redact/%2/%3")
+        .arg(QString::fromLatin1(QUrl::toPercentEncoding(room)))
+        .arg(QString::fromLatin1(QUrl::toPercentEncoding(id))).arg(txn);
+    assert(broken!=expected);
+    assert(redactionPath(room,id,txn)==expected);
+    assert(redactionPath("!a:b","$a/b+%","t/1")=="/rooms/%21a%3Ab/redact/%24a%2Fb%2B%25/t%2F1");
+    printf("Reproduced old path: %s\nPASS: redaction path encoding\n",qPrintable(broken));
     TimelineStore store;
     QVariantMap pending;
     pending["eventId"]="late";pending["needsRoomKey"]=true;
@@ -98,4 +108,20 @@ int main()
     assert(store.eventsForRoom("other").isEmpty());
     assert(store.prevBatchFor("friend").isEmpty());
     puts("PASS: logout reset, history overlap, order, late decryption update, room isolation, redaction, pagination");
+    QStringList who=QStringList()<<"@friend:example.org";
+    store.onReceiptUpdated("early","send",who);
+    store.prependHistory("early",QVariantList()<<outgoing);
+    assert(store.eventsForRoom("early").first().toMap()["seen"].toBool());
+    store.onTimelineEvent("late", outgoing);
+    store.onReceiptUpdated("late","send",QStringList());
+    assert(!store.eventsForRoom("late").first().toMap()["seen"].toBool());
+    store.onReceiptUpdated("late","send",who);
+    store.onTimelineEventUpdated("late",outgoing);
+    assert(store.eventsForRoom("late").first().toMap()["seen"].toBool());
+    store.onEventRedacted("late","send");
+    assert(!store.eventsForRoom("late").first().toMap()["seen"].toBool());
+    store.reset();
+    store.onTimelineEvent("early",outgoing);
+    assert(!store.eventsForRoom("early").first().toMap()["seen"].toBool());
+    puts("PASS: receipts before and after history, update, isolation, redaction, reset");
 }

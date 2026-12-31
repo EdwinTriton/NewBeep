@@ -29,11 +29,11 @@ testfile.write_text(test, 'utf8')
 exe = testfile.with_suffix('.exe')
 sp.check_call(['g++', testfile, '-o', exe])
 sp.check_call([exe])
-bar = root.parent / "NewBeep-1.1.0.26-armv7.bar"
+bar = root.parent / "NewBeep-1.1.0.31-armv7.bar"
 with ZipFile(bar) as z:
     assert z.testzip() is None
     manifest = z.read('META-INF/MANIFEST.MF').decode()
-    for field in ('Package-Name: it.bbport.client','Package-Version: 1.1.0.26',
+    for field in ('Package-Name: it.bbport.client','Package-Version: 1.1.0.31',
                   'Package-Architecture: armle-v7','Entry-Point-Type: Qnx/Cascades',
                   'Entry-Point-Type: Qnx/Elf','access_led_control',
                   'Application-Name: NewBeep','Entry-Point-Name: NewBeep Background Sync',
@@ -52,7 +52,7 @@ with ZipFile(bar) as z:
     assert b'PingLoader' in z.read('native/assets/Launch.qml')
     assert b'prepareLaunch()' in z.read('native/BBport.so')
     main = z.read('native/assets/main.qml')
-    assert b'beepStyle.palette.buildVersion' in main and b'1.1.0.26' in z.read('native/BBport.so')
+    assert b'beepStyle.palette.buildVersion' in main and b'1.1.0.31' in z.read('native/BBport.so')
     loader = z.read('native/assets/PingLoader.qml')
     assert b'beepStyle.palette.loadingLine' in loader and main.count(b'PingLoader {')==2
     assert b'Who needs a smartphone anyway?' in z.read('native/BBport.so')
